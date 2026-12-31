@@ -29,6 +29,14 @@ async function seed() {
       { upsert: true }
     );
   }
+  if (process.env.SEED_CUSTOMER_EMAIL && process.env.SEED_CUSTOMER_PASSWORD) {
+    const hash = await bcrypt.hash(process.env.SEED_CUSTOMER_PASSWORD, 12);
+    await User.updateOne(
+      { email: process.env.SEED_CUSTOMER_EMAIL.toLowerCase() },
+      { $setOnInsert: { name: 'Demo Customer', email: process.env.SEED_CUSTOMER_EMAIL.toLowerCase(), passwordHash: hash, role: 'customer', status: 'active', emailVerifiedAt: new Date() } },
+      { upsert: true }
+    );
+  }
   console.log('Seed completed idempotently.');
   await disconnectDB();
 }
