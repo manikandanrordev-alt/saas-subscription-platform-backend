@@ -143,7 +143,21 @@ async function requestPasswordReset(email) {
   });
 
   const resetUrl = `${process.env.FRONTEND_AUTH_URL || 'http://localhost:5173'}/reset-password?token=${rawToken}`;
-  if (env.NODE_ENV === 'development') {
+  if (process.env.EMAIL_PROVIDER === 'smtp' && process.env.EMAIL_USER && process.env.EMAIL_API_KEY) {
+    const nodemailer = require('nodemailer');
+    const transporter = nodemailer.createTransport({
+      host: process.env.EMAIL_HOST || 'smtp.gmail.com',
+      port: Number(process.env.EMAIL_PORT || 587),
+      secure: false,
+      auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_API_KEY },
+    });
+    await transporter.sendMail({
+      from: process.env.EMAIL_FROM || process.env.EMAIL_USER,
+      to: normalizedEmail,
+      subject: 'Reset your password — Subscription-Based SaaS Management Platform',
+      text: `Click the link below to reset your password (valid for 15 minutes):\n\n${resetUrl}`,
+    });
+  } else if (env.NODE_ENV === 'development') {
     logger.info('Dev password reset link generated', { email: normalizedEmail, resetUrl });
   }
 }
