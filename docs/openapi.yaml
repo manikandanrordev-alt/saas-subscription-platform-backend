@@ -1,0 +1,23 @@
+openapi: 3.0.3
+info:
+  title: Subscription-Based SaaS Management Platform API
+  version: 0.1.0
+  description: Canonical /api (with /api/v1 alias) REST API for Project 29.
+servers:
+  - url: http://localhost:5000/api
+    description: Local development (canonical)
+  - url: http://localhost:5000/api/v1
+    description: Local development (v1 alias)
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+paths:
+  /health:
+    get:
+      summary: Public liveness check
+      responses:
+        '200':
+          description: Service is healthy
