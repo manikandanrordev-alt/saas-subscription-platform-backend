@@ -12,6 +12,8 @@ router.post('/login', authRateLimiter, validate(loginSchema), authController.log
 router.post('/refresh', authRateLimiter, authController.refresh);
 router.post('/logout', authController.logout);
 router.post('/logout-all', authenticate, authController.logoutAll);
+router.post('/forgot-password', authRateLimiter, authController.forgotPassword);
+router.post('/reset-password', authRateLimiter, authController.resetPassword);
 router.get('/me', authenticate, authController.me);
 
 module.exports = router;

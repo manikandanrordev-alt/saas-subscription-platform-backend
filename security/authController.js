@@ -73,4 +73,25 @@ async function me(req, res) {
   res.status(200).json({ success: true, data: { user: req.user } });
 }
 
-module.exports = { register, login, refresh, logout, logoutAll, me };
+async function forgotPassword(req, res, next) {
+  try {
+    await authService.requestPasswordReset(req.body.email || '');
+    res.status(200).json({
+      success: true,
+      message: 'If an account with that email exists, a password reset link has been sent.',
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function resetPassword(req, res, next) {
+  try {
+    await authService.resetPassword(req.body);
+    res.status(200).json({ success: true, message: 'Password updated. Please sign in.' });
+  } catch (err) {
+    next(err);
+  }
+}
+
+module.exports = { register, login, refresh, logout, logoutAll, me, forgotPassword, resetPassword };

@@ -2,8 +2,10 @@ const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const User = require('../models/User');
 const RefreshSession = require('../models/RefreshSession');
+const AccountActionToken = require('../models/AccountActionToken');
 const AppError = require('../utils/AppError');
 const env = require('../config/env');
+const logger = require('../utils/logger');
 const { signAccessToken, generateOpaqueToken, hashToken } = require('./tokenService');
 
 const BCRYPT_COST = 12;
@@ -126,11 +128,54 @@ async function logoutAll(userId) {
   await RefreshSession.updateMany({ userId, revokedAt: null }, { revokedAt: new Date() });
 }
 
+async function requestPasswordReset(email) {
+  const normalizedEmail = email.trim().toLowerCase();
+  const user = await User.findOne({ email: normalizedEmail });
+  if (!user) return;
+
+  const rawToken = generateOpaqueToken();
+  const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
+  await AccountActionToken.create({
+    userId: user._id,
+    tokenHash: hashToken(rawToken),
+    purpose: 'password_reset',
+    expiresAt,
+  });
+
+  const resetUrl = `${process.env.FRONTEND_AUTH_URL || 'http://localhost:5173'}/reset-password?token=${rawToken}`;
+  if (env.NODE_ENV === 'development') {
+    logger.info('Dev password reset link generated', { email: normalizedEmail, resetUrl });
+  }
+}
+
+async function resetPassword({ token, password }) {
+  assertPasswordPolicy(password);
+  const record = await AccountActionToken.findOneAndUpdate(
+    {
+      tokenHash: hashToken(token),
+      purpose: 'password_reset',
+      consumedAt: null,
+      expiresAt: { $gt: new Date() },
+    },
+    { $set: { consumedAt: new Date() } },
+    { new: true }
+  );
+  if (!record) {
+    throw new AppError('Invalid or expired password reset token', 400, 'INVALID_TOKEN');
+  }
+
+  const passwordHash = await bcrypt.hash(password, BCRYPT_COST);
+  await User.updateOne({ _id: record.userId }, { $set: { passwordHash } });
+  await logoutAll(record.userId);
+}
+
 module.exports = {
   registerCustomer,
   login,
   rotateRefresh,
   logout,
   logoutAll,
+  requestPasswordReset,
+  resetPassword,
   assertPasswordPolicy,
 };
