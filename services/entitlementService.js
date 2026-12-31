@@ -27,22 +27,20 @@ async function reserveMonthlyQuota(userId, featureKey, limit) {
   const periodStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
   const periodEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
 
+  const doc = await UsageRecord.findOneAndUpdate(
+    { userId, featureKey, periodStart },
+    { $setOnInsert: { userId, featureKey, periodStart, periodEnd, usageCount: 0, reservedCount: 0 } },
+    { new: true, upsert: true }
+  );
+
   const record = await UsageRecord.findOneAndUpdate(
     {
-      userId,
-      featureKey,
-      periodStart,
+      _id: doc._id,
       $expr: { $lt: [{ $add: ['$usageCount', '$reservedCount'] }, limit] },
     },
-    {
-      $setOnInsert: { userId, featureKey, periodStart, periodEnd },
-      $inc: { reservedCount: 1 },
-    },
-    { new: true, upsert: true }
-  ).catch((err) => {
-    if (err.code === 11000) return null;
-    throw err;
-  });
+    { $inc: { reservedCount: 1 } },
+    { new: true }
+  );
 
   if (!record) {
     throw new AppError(`Monthly ${featureKey} limit reached`, 403, 'PLAN_LIMIT_REACHED');
